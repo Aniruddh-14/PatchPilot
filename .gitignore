@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Runtime artifacts
+.patchpilot_traces/
+.qdrant/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+patchpilot/evals/results/*.json
+patchpilot/evals/results/*.csv
+
+# OS
+.DS_Store
