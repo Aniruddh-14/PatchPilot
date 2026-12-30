@@ -204,3 +204,21 @@ def test_run_coder_session_with_rag_populates_initial_hits(tmp_path: Path) -> No
     assert any(s.event_type == "tool_call" and "search_code" in s.summary for s in out.steps)
 
 
+def test_run_demo_session_completes_two_review_rounds(tmp_path: Path) -> None:
+    from patchpilot.app.ui import run_demo_session
+
+    settings = Settings(_env_file=None, trace_log_dir=tmp_path / "traces")
+    out = run_demo_session(settings)
+
+    assert out.is_demo is True
+    assert out.workflow_status == "awaiting_human_approval"
+    assert out.plan is not None
+    assert out.initial_hits is not None and len(out.initial_hits) >= 1
+    assert out.reviews is not None and len(out.reviews) == 2
+    assert out.reviews[0]["decision"] == "reject"
+    assert out.reviews[1]["decision"] == "approve"
+    assert out.result.tests_passed is True
+    assert out.result.changed_files == ["billing.py"]
+
+
+
