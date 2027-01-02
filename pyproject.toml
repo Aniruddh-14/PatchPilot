@@ -7,7 +7,7 @@ name = "patchpilot"
 version = "0.1.0"
 description = "Agentic issue-to-PR system with isolated Docker sandbox, hybrid code RAG, and rubric review."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<4.0"
 dependencies = [
     "google-genai>=3.8.0",
     "pydantic>=2.7.0",
@@ -44,6 +44,7 @@ include = ["patchpilot*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+norecursedirs = ["fixtures", ".git", ".venv"]
 addopts = "-ra -v"
 markers = [
     "docker: integration test requiring a running Docker daemon",
