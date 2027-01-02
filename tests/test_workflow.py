@@ -144,8 +144,19 @@ def test_workflow_happy_path_reaches_human_approval_gate(tmp_path: Path) -> None
     assert len(final["retrieved_chunks"]) >= 1
     assert final["changed_files"] == ["billing.py"]
     assert ckpt.exists()
-    saved = SQLiteStateStore(ckpt).load_latest("wfhappy")
-    assert saved is not None and saved["status"] == "awaiting_human_approval"
+    try:
+        import sqlite3
+
+        from langgraph.checkpoint.sqlite import SqliteSaver
+
+        with sqlite3.connect(str(ckpt)) as conn:
+            saver = SqliteSaver(conn)
+            tup = saver.get_tuple({"configurable": {"thread_id": "wfhappy"}})
+        assert tup is not None
+        assert tup.checkpoint["channel_values"]["status"] == "awaiting_human_approval"
+    except ImportError:
+        saved = SQLiteStateStore(ckpt).load_latest("wfhappy")
+        assert saved is not None and saved["status"] == "awaiting_human_approval"
 
 
 def test_workflow_reject_retries_then_approves(tmp_path: Path) -> None:

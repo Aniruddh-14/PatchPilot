@@ -79,11 +79,13 @@ def test_index_save_load_and_mismatch_guard(tmp_path: Path) -> None:
 
     built = build_index(repo, embedder=embedder, persist_dir=index_dir)
     assert len(built.chunks) == 3
+    built.close()
 
     loaded = HybridCodeIndex.load(
         index_dir, expected_model="hashing-baseline", expected_dim=64
     )
     assert len(loaded.chunks) == 3
+    loaded.close()
 
     with pytest.raises(ValueError, match="model mismatch"):
         HybridCodeIndex.load(index_dir, expected_model="other-model")

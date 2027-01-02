@@ -72,7 +72,8 @@ class GeminiEmbedder:
         api_key: str,
         model_name: str = "gemini-embedding-001",
         dimension: int = 768,
-        batch_size: int = 64,
+        batch_size: int = 32,
+        max_retries: int = 5,
     ) -> None:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is required for GeminiEmbedder.")
@@ -82,21 +83,41 @@ class GeminiEmbedder:
         self.model_name = model_name
         self.dimension = dimension
         self.batch_size = batch_size
+        self.max_retries = max_retries
 
     def _embed_batch(self, texts: list[str], task_type: str) -> list[list[float]]:
+        import time
+
         from google.genai import types
 
         vectors: list[list[float]] = []
         for start in range(0, len(texts), self.batch_size):
             batch = texts[start : start + self.batch_size]
-            response = self._client.models.embed_content(
-                model=self.model_name,
-                contents=batch,
-                config=types.EmbedContentConfig(
-                    task_type=task_type,
-                    output_dimensionality=self.dimension,
-                ),
-            )
+            for attempt in range(1, self.max_retries + 1):
+                try:
+                    response = self._client.models.embed_content(
+                        model=self.model_name,
+                        contents=batch,
+                        config=types.EmbedContentConfig(
+                            task_type=task_type,
+                            output_dimensionality=self.dimension,
+                        ),
+                    )
+                    break
+                except Exception as exc:
+                    msg = str(exc)
+                    is_rate_limit = "429" in msg or "RESOURCE_EXHAUSTED" in msg
+                    if not is_rate_limit or attempt >= self.max_retries:
+                        raise
+                    match = re.search(r"retry in\s+([0-9.]+)s", msg, flags=re.IGNORECASE)
+                    wait_s = min(90.0, (float(match.group(1)) + 2.0) if match else 62.0)
+                    logger.warning(
+                        "Gemini embedding rate limit hit (attempt %d/%d); sleeping %.1fs.",
+                        attempt,
+                        self.max_retries,
+                        wait_s,
+                    )
+                    time.sleep(wait_s)
             for emb in response.embeddings:
                 vec = l2_normalize(emb.values)
                 vectors.append(vec.tolist())
@@ -247,6 +268,15 @@ class HybridCodeIndex:
         sims = self.vectors @ q
         top_idx = np.argsort(-sims)[:top_k]
         return [(self.chunks[int(i)].chunk_id, float(sims[int(i)])) for i in top_idx]
+
+    def close(self) -> None:
+        """Close the underlying local Qdrant client to release its file lock."""
+        if self._qdrant is not None:
+            try:
+                self._qdrant.close()
+            except Exception as exc:
+                logger.warning("Error closing Qdrant client: %s", exc)
+            self._qdrant = None
 
     def save(self, index_dir: Path) -> None:
         """Persist chunks, metadata, and vectors to `index_dir`."""

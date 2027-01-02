@@ -107,6 +107,9 @@ def _chunk_with_tree_sitter(rel_path: str, source: str, parser: Any) -> list[Cod
     """Walk a tree-sitter Python AST and emit classes, functions, and methods."""
     source_bytes = source.encode("utf-8")
     tree = parser.parse(source_bytes)
+    if getattr(tree.root_node, "has_error", False):
+        logger.warning("tree-sitter reported syntax errors in %s; falling back.", rel_path)
+        return []
     lines = source.splitlines()
     chunks: list[CodeChunk] = []
 

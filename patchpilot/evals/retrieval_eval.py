@@ -201,8 +201,9 @@ def evaluate_dataset(
     mode: RetrievalMode = "hybrid",
     top_k: int = 5,
     base_dir: Path | None = None,
+    index_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Index each unique repo once, run all queries, and return file + symbol metrics."""
+    """Index each unique repo once (or load cached index), run all queries, return metrics."""
     indexes: dict[Path, HybridCodeIndex] = {}
     results: list[tuple[RetrievalExample, list[SearchHit], float]] = []
 
@@ -214,7 +215,14 @@ def evaluate_dataset(
             else (base_dir / raw_repo).resolve()
         )
         if repo_dir not in indexes:
-            indexes[repo_dir] = build_index(repo_dir, embedder=embedder)
+            if index_dir is not None and (index_dir / "index_meta.json").exists():
+                indexes[repo_dir] = HybridCodeIndex.load(
+                    index_dir,
+                    expected_model=embedder.model_name,
+                    expected_dim=embedder.dimension,
+                )
+            else:
+                indexes[repo_dir] = build_index(repo_dir, embedder=embedder, persist_dir=index_dir)
         hits, elapsed = _retrieve_for_mode(indexes[repo_dir], embedder, ex.query, mode, top_k=top_k)
         results.append((ex, hits, elapsed))
 
@@ -252,6 +260,7 @@ def main() -> int:
     parser.add_argument("--mode", choices=["bm25", "dense", "hybrid"], default="hybrid")
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--base-dir", type=Path, default=Path("."))
+    parser.add_argument("--index-dir", type=Path, default=None)
     args = parser.parse_args()
 
     examples = load_dataset(args.dataset)
@@ -262,6 +271,7 @@ def main() -> int:
         mode=args.mode,
         top_k=args.top_k,
         base_dir=args.base_dir,
+        index_dir=args.index_dir,
     )
     fm = report["file_metrics"]
     sm = report["symbol_metrics"]

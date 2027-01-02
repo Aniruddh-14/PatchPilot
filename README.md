@@ -87,17 +87,17 @@ python3 -m patchpilot.evals.run_swebench --ablation all --limit 30
 
 ## Evaluation Results
 
-### Phase 2 — Code Retrieval (`20` labeled issues, offline `hashing-baseline` run)
+### Phase 2 — Code Retrieval (`20` labeled issues, live `gemini-embedding-001` + `tree-sitter` + local Qdrant)
 
-Measured with `python3 -m patchpilot.evals.retrieval_eval --embedder hashing` prior to installing `.[rag]` / configuring `GEMINI_API_KEY`:
+Measured with real `tree-sitter-python` chunking (`303` repo chunks: `296` AST, `7` line-window), `rank_bm25`, local `QdrantClient`, and `gemini-embedding-001` (`768` dims, L2-normalized, cached in `.qdrant/eval_gemini`):
 
 | Mode | File `hit@1` | File `hit@5` | File `MRR` | Symbol `hit@1` | Symbol `hit@5` | Symbol `MRR` | Avg Latency |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `bm25` | 75.00% | 100.00% | 0.8600 | 70.00% | 95.00% | 0.8017 | 0.20 ms |
-| `dense` (`hashing-baseline`) | 55.00% | 80.00% | 0.6667 | 45.00% | 70.00% | 0.5433 | 0.01 ms |
-| `hybrid` (RRF, `k=60`) | 75.00% | 95.00% | 0.8500 | 60.00% | 95.00% | 0.7392 | 0.24 ms |
+| `bm25` (`rank_bm25`) | 75.00% | 95.00% | 0.8417 | 70.00% | 90.00% | 0.7833 | 0.39 ms |
+| `dense` (`gemini-embedding-001`) | 65.00% | 100.00% | 0.8250 | 65.00% | 100.00% | 0.8250 | 540.09 ms |
+| **`hybrid` (RRF, `k=60`)** | **90.00%** | **100.00%** | **0.9333** | **85.00%** | **100.00%** | **0.9083** | 461.73 ms |
 
-*Re-run with `--embedder gemini` after installing `.[rag]` and setting `GEMINI_API_KEY` to benchmark semantic embeddings + LLM listwise reranking.*
+*Hybrid RRF improves `hit@1` by **+15 pp** (file) / **+15 pp** (symbol) over BM25 and **+25 pp** (file) / **+20 pp** (symbol) over dense-only, reaching **100% `hit@5`** at both file and symbol granularity. (Earlier offline `hashing-baseline` run scored `75%` / `60%` hybrid `hit@1`.)*
 
 ### Phase 4 — SWE-bench Lite Subset (`30` tasks) Ablations
 
