@@ -14,10 +14,17 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+# Ensure repo root is importable when launched as `streamlit run patchpilot/app/ui.py`
+# without an editable install (e.g., Streamlit Community Cloud).
+_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 from patchpilot.agents.coder import CoderResult, run_coder
 from patchpilot.config import Settings, load_settings
